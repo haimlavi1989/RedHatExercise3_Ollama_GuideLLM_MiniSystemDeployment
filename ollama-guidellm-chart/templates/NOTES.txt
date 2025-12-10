@@ -1,0 +1,156 @@
+================================================================================
+🎉 Ollama + GuideLLM Deployment Successful!
+================================================================================
+
+Release Name: {{ .Release.Name }}
+Namespace:    {{ .Release.Namespace }}
+Chart:        {{ .Chart.Name }}-{{ .Chart.Version }}
+
+================================================================================
+📦 DEPLOYED COMPONENTS
+================================================================================
+
+{{- if .Values.ollama.enabled }}
+✓ Ollama Service
+  - Name:    {{ include "ollama-guidellm.ollama.servicename" . }}
+  - Port:    {{ .Values.ollama.service.port }}
+  - Type:    {{ .Values.ollama.service.type }}
+  - URL:     {{ include "ollama-guidellm.ollama.url" . }}
+{{- end }}
+
+{{- if .Values.guidellm.enabled }}
+✓ GuideLLM Deployment
+  - Name:    {{ include "ollama-guidellm.guidellm.fullname" . }}
+  - Image:   {{ .Values.guidellm.image.repository }}:{{ .Values.guidellm.image.tag }}
+  - Model:   {{ .Values.guidellm.env.model }}
+{{- end }}
+
+================================================================================
+🔍 VERIFICATION STEPS
+================================================================================
+
+1. Check Pod Status:
+
+   kubectl get pods -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }}
+
+2. Wait for Pods to be Ready:
+
+   kubectl wait --for=condition=Ready pods \
+     -l app.kubernetes.io/instance={{ .Release.Name }} \
+     -n {{ .Release.Namespace }} --timeout=300s
+
+3. Check Ollama Service:
+
+   kubectl get svc -n {{ .Release.Namespace }} {{ include "ollama-guidellm.ollama.servicename" . }}
+
+================================================================================
+🧪 CONNECTIVITY TEST
+================================================================================
+
+Test connection from GuideLLM to Ollama:
+
+{{- $guidellmPod := printf "%s-*" (include "ollama-guidellm.guidellm.fullname" .) }}
+
+# Get GuideLLM pod name
+export GUIDELLM_POD=$(kubectl get pods -n {{ .Release.Namespace }} \
+  -l app.kubernetes.io/name=guidellm \
+  -o jsonpath='{.items[0].metadata.name}')
+
+# Test Ollama connectivity
+kubectl exec -n {{ .Release.Namespace }} $GUIDELLM_POD -- \
+  curl -s {{ include "ollama-guidellm.ollama.url" . }}/api/tags
+
+# Or use the helper script
+kubectl exec -n {{ .Release.Namespace }} $GUIDELLM_POD -- \
+  bash /config/test-connection.sh
+
+================================================================================
+🚀 RUNNING BENCHMARKS
+================================================================================
+
+1. Exec into GuideLLM pod:
+
+   kubectl exec -it -n {{ .Release.Namespace }} $GUIDELLM_POD -- bash
+
+2. Inside the pod, run a benchmark:
+
+   # Simple benchmark
+   guidellm \
+     --target {{ include "ollama-guidellm.ollama.url" . }} \
+     --model {{ .Values.guidellm.env.model }}
+
+   # Or use the helper script
+   bash /config/run-benchmark.sh
+
+3. View GuideLLM logs:
+
+   kubectl logs -n {{ .Release.Namespace }} $GUIDELLM_POD -f
+
+================================================================================
+📊 USEFUL COMMANDS
+================================================================================
+
+# View all resources
+kubectl get all -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }}
+
+# Check Ollama logs
+kubectl logs -n {{ .Release.Namespace }} -l app.kubernetes.io/name=ollama -f
+
+# Check GuideLLM logs
+kubectl logs -n {{ .Release.Namespace }} -l app.kubernetes.io/name=guidellm -f
+
+# Port forward Ollama (optional - for external access)
+kubectl port-forward -n {{ .Release.Namespace }} \
+  svc/{{ include "ollama-guidellm.ollama.servicename" . }} 11434:11434
+
+# Describe GuideLLM pod
+kubectl describe pod -n {{ .Release.Namespace }} $GUIDELLM_POD
+
+================================================================================
+🔧 TROUBLESHOOTING
+================================================================================
+
+If pods are not starting:
+
+1. Check pod events:
+   kubectl describe pod -n {{ .Release.Namespace }} $GUIDELLM_POD
+
+2. Check if Ollama is ready:
+   kubectl logs -n {{ .Release.Namespace }} -l app.kubernetes.io/name=ollama
+
+3. Verify service DNS resolution:
+   kubectl exec -n {{ .Release.Namespace }} $GUIDELLM_POD -- \
+     nslookup {{ include "ollama-guidellm.ollama.servicename" . }}
+
+================================================================================
+📚 ADDITIONAL INFORMATION
+================================================================================
+
+Ollama API Endpoint:  {{ include "ollama-guidellm.ollama.url" . }}
+Default Model:        {{ .Values.guidellm.env.model }}
+Chart Repository:     https://github.com/otwld/ollama-helm
+
+For more information:
+- Ollama: https://ollama.ai
+- GuideLLM: https://github.com/neuralmagic/guidellm
+
+================================================================================
+✅ ACCEPTANCE CRITERIA VERIFICATION
+================================================================================
+
+To complete the exercise verification:
+
+1. ✓ GuideLLM pod is running
+   → kubectl get pods -n {{ .Release.Namespace }} -l app.kubernetes.io/name=guidellm
+
+2. ✓ Ollama pod is running
+   → kubectl get pods -n {{ .Release.Namespace }} -l app.kubernetes.io/name=ollama
+
+3. ✓ Connectivity check passes
+   → kubectl exec -n {{ .Release.Namespace }} $GUIDELLM_POD -- \
+       curl -f {{ include "ollama-guidellm.ollama.url" . }}/api/tags
+
+================================================================================
+🎓 Thank you for using Ollama + GuideLLM Helm Chart!
+================================================================================
+

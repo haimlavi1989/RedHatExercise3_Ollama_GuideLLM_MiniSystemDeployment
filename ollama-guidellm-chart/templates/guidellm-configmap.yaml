@@ -1,0 +1,82 @@
+{{- if .Values.guidellm.enabled -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "ollama-guidellm.guidellm.fullname" . }}-config
+  labels:
+    {{- include "ollama-guidellm.guidellm.labels" . | nindent 4 }}
+data:
+  # Ollama connection settings
+  ollama-url: {{ include "ollama-guidellm.ollama.url" . | quote }}
+  ollama-model: {{ .Values.guidellm.env.model | quote }}
+  
+  # Helper script for running benchmarks
+  run-benchmark.sh: |
+    #!/bin/bash
+    set -e
+    
+    OLLAMA_URL="${OLLAMA_BASE_URL:-{{ include "ollama-guidellm.ollama.url" . }}}"
+    MODEL="${OLLAMA_MODEL:-{{ .Values.guidellm.env.model }}}"
+    
+    echo "================================"
+    echo "Running GuideLLM Benchmark"
+    echo "================================"
+    echo "Ollama URL: ${OLLAMA_URL}"
+    echo "Model: ${MODEL}"
+    echo ""
+    
+    # Check if model exists
+    echo "Checking if model is available..."
+    if curl -s "${OLLAMA_URL}/api/tags" | grep -q "${MODEL}"; then
+      echo "✓ Model '${MODEL}' is available"
+    else
+      echo "✗ Model '${MODEL}' not found. Pulling model..."
+      curl -X POST "${OLLAMA_URL}/api/pull" -d "{\"name\":\"${MODEL}\"}"
+    fi
+    
+    echo ""
+    echo "Starting benchmark..."
+    guidellm \
+      --target "${OLLAMA_URL}" \
+      --model "${MODEL}" \
+      "$@"
+  
+  # Helper script for testing Ollama connectivity
+  test-connection.sh: |
+    #!/bin/bash
+    set -e
+    
+    OLLAMA_URL="${OLLAMA_BASE_URL:-{{ include "ollama-guidellm.ollama.url" . }}}"
+    
+    echo "Testing connection to Ollama..."
+    echo "URL: ${OLLAMA_URL}"
+    echo ""
+    
+    # Test basic connectivity
+    echo "1. Testing /api/tags endpoint..."
+    if curl -f -s "${OLLAMA_URL}/api/tags" > /dev/null; then
+      echo "   ✓ Connection successful"
+      echo ""
+      echo "   Available models:"
+      curl -s "${OLLAMA_URL}/api/tags" | python3 -m json.tool
+    else
+      echo "   ✗ Connection failed"
+      exit 1
+    fi
+    
+    echo ""
+    echo "2. Testing /api/version endpoint..."
+    curl -s "${OLLAMA_URL}/api/version" | python3 -m json.tool || echo "   Version endpoint not available"
+    
+    echo ""
+    echo "✓ All connectivity tests passed!"
+  
+  # Sample prompts for benchmarking
+  sample-prompts.txt: |
+    Explain quantum computing in simple terms.
+    What are the benefits of containerization?
+    Write a Python function to calculate fibonacci numbers.
+    Describe the differences between REST and GraphQL.
+    How does machine learning differ from traditional programming?
+{{- end }}
+

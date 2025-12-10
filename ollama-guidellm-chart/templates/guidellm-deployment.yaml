@@ -1,0 +1,111 @@
+{{- if .Values.guidellm.enabled -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "ollama-guidellm.guidellm.fullname" . }}
+  labels:
+    {{- include "ollama-guidellm.guidellm.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.guidellm.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "ollama-guidellm.guidellm.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ollama-guidellm.guidellm.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/guidellm-configmap.yaml") . | sha256sum }}
+    spec:
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: guidellm
+        image: "{{ .Values.guidellm.image.repository }}:{{ .Values.guidellm.image.tag }}"
+        imagePullPolicy: {{ .Values.guidellm.image.pullPolicy }}
+        command:
+          - /bin/bash
+          - -c
+          - |
+            set -e
+            
+            # Install guidellm
+            echo "Installing guidellm..."
+            pip install --no-cache-dir guidellm --quiet
+            
+            # Verify Ollama connectivity
+            echo "Checking Ollama connectivity..."
+            OLLAMA_URL="{{ include "ollama-guidellm.ollama.url" . }}"
+            echo "Ollama URL: ${OLLAMA_URL}"
+            
+            # Wait for Ollama to be ready
+            echo "Waiting for Ollama to be ready..."
+            max_attempts=30
+            attempt=0
+            while [ $attempt -lt $max_attempts ]; do
+              if curl -s "${OLLAMA_URL}/api/tags" > /dev/null 2>&1; then
+                echo "✓ Ollama is ready!"
+                break
+              fi
+              attempt=$((attempt + 1))
+              echo "Waiting for Ollama... (${attempt}/${max_attempts})"
+              sleep 10
+            done
+            
+            if [ $attempt -eq $max_attempts ]; then
+              echo "✗ Failed to connect to Ollama after ${max_attempts} attempts"
+              exit 1
+            fi
+            
+            # Display environment info
+            echo "================================"
+            echo "GuideLLM Environment Ready"
+            echo "================================"
+            echo "Ollama URL: ${OLLAMA_URL}"
+            echo "Model: {{ .Values.guidellm.env.model }}"
+            echo ""
+            echo "To run benchmarks, exec into this pod:"
+            echo "  kubectl exec -it {{ include "ollama-guidellm.guidellm.fullname" . }}-xxx -- bash"
+            echo ""
+            echo "Example benchmark command:"
+            echo "  guidellm --target ${OLLAMA_URL} --model {{ .Values.guidellm.env.model }}"
+            echo "================================"
+            
+            # Keep container running for manual benchmark execution
+            echo "Container ready. Sleeping indefinitely..."
+            tail -f /dev/null
+        env:
+        - name: OLLAMA_BASE_URL
+          value: {{ include "ollama-guidellm.ollama.url" . | quote }}
+        - name: OLLAMA_MODEL
+          value: {{ .Values.guidellm.env.model | quote }}
+        - name: PYTHONUNBUFFERED
+          value: "1"
+        {{- with .Values.guidellm.resources }}
+        resources:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        volumeMounts:
+        - name: config
+          mountPath: /config
+          readOnly: true
+      volumes:
+      - name: config
+        configMap:
+          name: {{ include "ollama-guidellm.guidellm.fullname" . }}-config
+      {{- with .Values.guidellm.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.guidellm.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.guidellm.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}
+

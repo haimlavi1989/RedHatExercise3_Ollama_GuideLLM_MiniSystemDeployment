@@ -1,0 +1,44 @@
+# Custom values for 4GB Podman machine
+# Use this file for deployment with limited resources
+# Install with: helm install ollama-guidellm ./ollama-guidellm-chart -f custom-values-2gb.yaml -n llm-system
+
+# GuideLLM configuration
+guidellm:
+  # Model to benchmark (tinyllama works with 2GB Ollama memory)
+  env:
+    model: "tinyllama"
+  
+  # Resource limits for GuideLLM pod
+  resources:
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+    requests:
+      cpu: "500m"
+      memory: "512Mi"
+
+# Ollama subchart configuration
+ollama:
+  # Resource limits for Ollama pod
+  # 2Gi is minimum for running tinyllama (637MB model + runtime overhead)
+  resources:
+    limits:
+      cpu: "2000m"
+      memory: "2Gi"
+    requests:
+      cpu: "1000m"
+      memory: "1Gi"
+  
+  # Ollama configuration
+  ollama:
+    # Models to pull on startup
+    # tinyllama is the smallest model (637MB)
+    # NOTE: Larger models require more memory:
+    #   - llama3.2:1b requires ~1.5GB runtime = won't fit in 2GB limit
+    #   - Use tinyllama for 2GB configurations
+    models:
+      pull:
+        - tinyllama
+      create: []
+      run: []
+      clean: false

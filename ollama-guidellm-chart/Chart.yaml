@@ -1,0 +1,33 @@
+apiVersion: v2
+name: ollama-guidellm
+description: A Helm chart deploying Ollama with GuideLLM for LLM benchmarking
+type: application
+
+# Chart version - follows SemVer 2
+version: 0.1.0
+
+# Application version
+appVersion: "1.0.0"
+
+# Maintainer information
+maintainers:
+  - name: Red Hat Exercise
+    email: exercise@redhat.com
+
+# Keywords for chart discovery
+keywords:
+  - ollama
+  - llm
+  - guidellm
+  - benchmarking
+  - ai
+
+# Dependencies - Ollama as a subchart
+dependencies:
+  - name: ollama
+    version: "1.35.0"
+    repository: "https://otwld.github.io/ollama-helm/"
+    condition: ollama.enabled
+    tags:
+      - llm-backend
+

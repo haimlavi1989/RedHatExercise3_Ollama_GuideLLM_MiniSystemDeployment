@@ -1,0 +1,145 @@
+# Default values for ollama-guidellm chart
+# This is a YAML-formatted file.
+
+# =============================================================================
+# GuideLLM Configuration
+# =============================================================================
+
+guidellm:
+  enabled: true
+  
+  # Image configuration
+  image:
+    repository: python
+    tag: "3.11-slim"
+    pullPolicy: IfNotPresent
+  
+  # Number of replicas
+  replicaCount: 1
+  
+  # Resource limits
+  resources:
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+    requests:
+      cpu: "500m"
+      memory: "512Mi"
+  
+  # Environment variables
+  env:
+    # Ollama endpoint will be configured automatically
+    # IMPORTANT: Service name format is <release-name> (NOT <release-name>-ollama)
+    # Example: If release is "ollama-guidellm", service is "ollama-guidellm"
+    # Check with: kubectl get svc -n <namespace>
+    ollamaUrl: ""  # Auto-generated in deployment template
+    
+    # Model to use for benchmarking
+    # Recommended: "tinyllama" for systems with 2GB memory limit
+    # Other options: "llama3.2:1b" (requires 4GB+), "phi3" (requires 4GB+)
+    model: "tinyllama"
+  
+  # Service configuration
+  service:
+    enabled: false  # GuideLLM doesn't need external service
+    type: ClusterIP
+    port: 8080
+  
+  # Node selector
+  nodeSelector: {}
+  
+  # Tolerations
+  tolerations: []
+  
+  # Affinity
+  affinity: {}
+
+# =============================================================================
+# Ollama Subchart Configuration
+# =============================================================================
+
+ollama:
+  # Enable Ollama subchart
+  enabled: true
+  
+  # Number of replicas
+  replicaCount: 1
+  
+  # Ollama image configuration
+  image:
+    repository: ollama/ollama
+    pullPolicy: IfNotPresent
+    tag: ""  # Uses chart's appVersion by default
+  
+  # Ollama specific parameters
+  ollama:
+    # Port Ollama is listening on
+    port: 11434
+    
+    # GPU configuration
+    gpu:
+      enabled: false
+      type: 'nvidia'
+      number: 1
+    
+    # Models to pull on startup
+    models:
+      pull:
+        - llama3.2:1b
+      create: []
+      run: []
+      clean: false
+  
+  # Service configuration
+  # IMPORTANT: ClusterIP is sufficient for pod-to-pod communication
+  service:
+    type: ClusterIP
+    port: 11434
+    annotations: {}
+  
+  # Resource limits
+  resources:
+    limits:
+      cpu: "2000m"
+      memory: "4Gi"
+    requests:
+      cpu: "1000m"
+      memory: "2Gi"
+  
+  # Persistence configuration
+  persistentVolume:
+    enabled: false  # Using ephemeral storage for simplicity
+    size: 30Gi
+    storageClass: ""
+  
+  # Additional environment variables
+  extraEnv: []
+  
+  # Node selector
+  nodeSelector: {}
+  
+  # Tolerations
+  tolerations: []
+  
+  # Affinity
+  affinity: {}
+
+# =============================================================================
+# Global Configuration
+# =============================================================================
+
+global:
+  # Namespace to deploy to (optional, can be overridden)
+  namespace: llm-system
+  
+  # Image pull secrets
+  imagePullSecrets: []
+
+# =============================================================================
+# Common Labels
+# =============================================================================
+
+commonLabels:
+  app.kubernetes.io/part-of: ollama-guidellm-system
+  environment: development
+
